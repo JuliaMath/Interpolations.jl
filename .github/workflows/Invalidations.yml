@@ -33,8 +33,18 @@ jobs:
     
     - name: Report invalidation counts
       run: |
-        echo "Invalidations on default branch: ${{ steps.invs_default.outputs.total }} (${{ steps.invs_default.outputs.deps }} via deps)" >> $GITHUB_STEP_SUMMARY
-        echo "This branch: ${{ steps.invs_pr.outputs.total }} (${{ steps.invs_pr.outputs.deps }} via deps)" >> $GITHUB_STEP_SUMMARY
-    - name: Check if the PR does increase number of invalidations
-      if: steps.invs_pr.outputs.total > steps.invs_default.outputs.total
+        # The action zero-pads its outputs (%09d), so force base 10.
+        pr_owned=$((10#${{ steps.invs_pr.outputs.total }} - 10#${{ steps.invs_pr.outputs.deps }}))
+        def_owned=$((10#${{ steps.invs_default.outputs.total }} - 10#${{ steps.invs_default.outputs.deps }}))
+        {
+          echo "Invalidations on default branch: ${{ steps.invs_default.outputs.total }} total, ${def_owned} owned by Interpolations"
+          echo "This branch: ${{ steps.invs_pr.outputs.total }} total, ${pr_owned} owned by Interpolations"
+        } >> $GITHUB_STEP_SUMMARY
+        echo "pr_owned=${pr_owned}" >> $GITHUB_ENV
+        echo "def_owned=${def_owned}" >> $GITHUB_ENV
+    # Gate only on invalidations owned by Interpolations. The total also counts
+    # invalidations caused by dependencies, which vary between runs for reasons
+    # unrelated to the PR (e.g. #670 changed only a test file: 278 vs 280 total, 0 owned).
+    - name: Fail if the PR adds invalidations owned by Interpolations
+      if: env.pr_owned > env.def_owned
       run: exit 1
