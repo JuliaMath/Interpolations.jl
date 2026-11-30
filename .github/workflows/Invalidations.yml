@@ -31,7 +31,10 @@ jobs:
     - uses: julia-actions/julia-invalidations@v1
       id: invs_default
     
-    - name: Report invalidation counts
+    # Gate only on invalidations owned by Interpolations. The total also counts
+    # invalidations caused by dependencies, which vary between runs for reasons
+    # unrelated to the PR (e.g. #670 changed only a test file: 278 vs 280 total, 0 owned).
+    - name: Report invalidation counts and fail if the PR adds owned invalidations
       run: |
         # The action zero-pads its outputs (%09d), so force base 10.
         pr_owned=$((10#${{ steps.invs_pr.outputs.total }} - 10#${{ steps.invs_pr.outputs.deps }}))
@@ -40,11 +43,8 @@ jobs:
           echo "Invalidations on default branch: ${{ steps.invs_default.outputs.total }} total, ${def_owned} owned by Interpolations"
           echo "This branch: ${{ steps.invs_pr.outputs.total }} total, ${pr_owned} owned by Interpolations"
         } >> $GITHUB_STEP_SUMMARY
-        echo "pr_owned=${pr_owned}" >> $GITHUB_ENV
-        echo "def_owned=${def_owned}" >> $GITHUB_ENV
-    # Gate only on invalidations owned by Interpolations. The total also counts
-    # invalidations caused by dependencies, which vary between runs for reasons
-    # unrelated to the PR (e.g. #670 changed only a test file: 278 vs 280 total, 0 owned).
-    - name: Fail if the PR adds invalidations owned by Interpolations
-      if: env.pr_owned > env.def_owned
-      run: exit 1
+        # Numeric comparison (expression-level `>` on env strings is lexicographic).
+        if (( pr_owned > def_owned )); then
+          echo "::error::This PR adds invalidations owned by Interpolations (${pr_owned} vs ${def_owned} on the default branch)"
+          exit 1
+        fi
