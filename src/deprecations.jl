@@ -1,8 +1,16 @@
 # Removed with 0.16, indexing via non-integers
-getindex(itp::AbstractInterpolation{T,N}, i::Vararg{Number,N}) where {T,N} =
+# Integer (and integer-vector) indices are handled by the `AbstractArray` fallback.
+# Anything else is an error rather than a `StackOverflowError` (#630), which was
+# caused by `Base.to_index(::AbstractInterpolation, ::Number) = x`.
+_check_integer_index(::Integer) = nothing
+_check_integer_index(::AbstractVector{<:Integer}) = nothing
+_check_integer_index(::Any) =
     error("Indexing an AbstractInterpolation by non-integers is no longer supported in Interpolations.jl since v0.16. Use the function calling interface instead: `itp(i...)`.")
-getindex(itp::AbstractInterpolation{T,N}, i::Vararg{ExpandedIndexTypes,N}) where {T,N} =
-    error("Indexing an AbstractInterpolation by non-integers is no longer supported in Interpolations.jl since v0.16. Use the function calling interface instead: `itp(i...)`.")
+
+function getindex(itp::AbstractInterpolation{T,N}, i::Vararg{ExpandedIndexTypes,N}) where {T,N}
+    foreach(_check_integer_index, i)
+    return invoke(getindex, Tuple{AbstractArray{T,N}, Vararg{Any}}, itp, i...)
+end
 
 for T in (:Throw, :Flat, :Line, :Free, :Periodic, :Reflect, :InPlace, :InPlaceQ)
     @eval begin
