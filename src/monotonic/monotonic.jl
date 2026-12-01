@@ -341,7 +341,8 @@ function calcTangents(::Type{TCoeffs}, x::AbstractVector{<:Number},
             # If any consecutive secant lines change sign (i.e. curve changes direction), initialize the tangent to zero.
             # This is needed to make the interpolation monotonic. Otherwise set tangent to the average of the secants.
             # Branch on the values only: comparing ForwardDiff.Dual numbers also looks at their partials.
-            Δprev, Δcurr = just_dual_value(Δ[k-1]), just_dual_value(Δ[k])
+            Δprev = just_dual_value(Δ[k-1])
+            Δcurr = just_dual_value(Δ[k])
             if Δprev * Δcurr <= zero(Δcurr^2)
                 m[k] = zero(TCoeffs)
             else
