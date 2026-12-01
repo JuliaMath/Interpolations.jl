@@ -1,5 +1,10 @@
 For a comprehensive list of changes, see [Releases](https://github.com/JuliaMath/Interpolations.jl/releases).
 
+# Unreleased
+
+Breaking changes:
+- ChainRulesCore.jl is now a weak dependency, and the `rrule` for interpolations is provided by a package extension. It is only available once ChainRulesCore (or a package that loads it, such as Zygote) is loaded. Interpolations no longer exports `rrule`; use `ChainRulesCore.rrule` or `using ChainRulesCore: rrule`.
+
 # v0.16.1
 
 Fixes:

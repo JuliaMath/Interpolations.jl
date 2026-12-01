@@ -2,7 +2,6 @@
 module InterpolationsChainRulesCoreExt
 using Interpolations
 using ChainRulesCore
-# export rrule
 """
     ChainRulesCore.rrule(itp::AbstractInterpolation, x...)
 
@@ -18,4 +17,7 @@ function ChainRulesCore.rrule(itp::AbstractInterpolation, x...)
     end
     y, interpolate_pullback
 end
+
+Interpolations.rrule(itp::AbstractInterpolation, x...) = ChainRulesCore.rrule(itp, x...)
+
 end

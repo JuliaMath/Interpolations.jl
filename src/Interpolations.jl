@@ -457,6 +457,9 @@ just_dual_value(x::Number) = x
 Base.hash(x::AbstractInterpolation, h::UInt) = Base.hash_uint(3h - objectid(x))
 Base.hash(x::AbstractExtrapolation, h::UInt) = Base.hash_uint(3h - objectid(x))
 
+# Implemented in ext/InterpolationsChainRulesCoreExt.jl
+function rrule end
+
 include("nointerp/nointerp.jl")
 include("b-splines/b-splines.jl")
 include("gridded/gridded.jl")
