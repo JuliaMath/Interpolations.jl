@@ -236,4 +236,30 @@ using Interpolations, Test, ForwardDiff
         t = -3.0:0.01:3.0
         @test itp_cdf.(t) isa Vector{Float64}
     end
+    @testset "issue 630" begin
+        itp = interpolate(ones(100,100), BSpline(Linear()));
+        # Indexing by non-integers should not result in a StackOverflow due to `Base.to_index(::AbstractInterpolation, x::Number) = x`
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp[2.2, 33.3]
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp[2.2, 2.0:5.0]
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp[2.2, 2:5]
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp[2, 2.0:5.0]
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp[2, 3.5]
+        # Integer, integer-range, and integer-vector indexing is unaffected
+        A = reshape(1.0:42.0, 6, 7)
+        itp = interpolate(A, BSpline(Linear()))
+        @test itp[2, 3] == A[2, 3]
+        @test itp[1:2, 2:3] == A[1:2, 2:3]
+        @test itp[2, [1, 3]] == A[2, [1, 3]]
+        @test itp[:, 2] == A[:, 2]
+        itp1 = interpolate(collect(1.0:8.0), BSpline(Linear()))
+        @test itp1[2:4] == 2.0:4.0
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp1[2.5]
+        # Arrays of CartesianIndex remain valid selectors and must reach the AbstractArray fallback
+        etp = extrapolate(itp1, Flat())
+        @test etp[[CartesianIndex(2), CartesianIndex(3)]] == [2.0, 3.0]
+        @test etp[CartesianIndex(2)] == 2.0
+        @test etp[[true, false, true, false, true, false, true, false]] == [1.0, 3.0, 5.0, 7.0]
+        @test itp[CartesianIndex(2, 3)] == A[2, 3]
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" etp[[1.5, 2.5]]
+    end
 end
