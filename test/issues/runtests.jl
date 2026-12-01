@@ -195,5 +195,12 @@ using Interpolations, Test, ForwardDiff
         itp1 = interpolate(collect(1.0:8.0), BSpline(Linear()))
         @test itp1[2:4] == 2.0:4.0
         @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" itp1[2.5]
+        # Arrays of CartesianIndex remain valid selectors and must reach the AbstractArray fallback
+        etp = extrapolate(itp1, Flat())
+        @test etp[[CartesianIndex(2), CartesianIndex(3)]] == [2.0, 3.0]
+        @test etp[CartesianIndex(2)] == 2.0
+        @test etp[[true, false, true, false, true, false, true, false]] == [1.0, 3.0, 5.0, 7.0]
+        @test itp[CartesianIndex(2, 3)] == A[2, 3]
+        @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" etp[[1.5, 2.5]]
     end
 end

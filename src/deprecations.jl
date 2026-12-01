@@ -1,10 +1,16 @@
 # Removed with 0.16, indexing via non-integers
-# Integer (and integer-vector) indices are handled by the `AbstractArray` fallback.
-# Anything else is an error rather than a `StackOverflowError` (#630), which was
-# caused by `Base.to_index(::AbstractInterpolation, ::Number) = x`.
+# Only real-valued coordinates are errors. Every other index (integers, integer
+# vectors, `CartesianIndex` and vectors of them, logical masks, ...) is passed on to
+# the `AbstractArray` method, which accepts or rejects it as it always has.
+# The error replaces a `StackOverflowError` (#630), which was caused by
+# `Base.to_index(::AbstractInterpolation, ::Number) = x`.
+_check_integer_index(::Any) = nothing
 _check_integer_index(::Integer) = nothing
+_check_integer_index(::Number) = _noninteger_index_error()
 _check_integer_index(::AbstractVector{<:Integer}) = nothing
-_check_integer_index(::Any) =
+_check_integer_index(::AbstractVector{<:Number}) = _noninteger_index_error()
+
+_noninteger_index_error() =
     error("Indexing an AbstractInterpolation by non-integers is no longer supported in Interpolations.jl since v0.16. Use the function calling interface instead: `itp(i...)`.")
 
 function getindex(itp::AbstractInterpolation{T,N}, i::Vararg{ExpandedIndexTypes,N}) where {T,N}
