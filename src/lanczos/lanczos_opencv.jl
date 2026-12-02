@@ -95,7 +95,9 @@ and `Float32` arrays.
 
 Matches OpenCV's `modules/imgproc/src/imgwarp.cpp` implementation:
 - Evaluation coordinates are quantized onto OpenCV's `1/32`-pixel grid
-  (`INTER_TAB_SIZE = 32`, round-to-nearest-even).
+  (`INTER_TAB_SIZE = 32`, round-to-nearest-even). The interpolant is therefore piecewise
+  constant, and its derivatives, for example from ForwardDiff, are zero. Use
+  `Lanczos4OpenCV` when a derivative is needed.
 - `cv::remap` reads its coordinates as `Float32`. `Float64` coordinates are quantized at full
   precision here, so axes beyond `Float32` resolution keep their `1/32`-pixel grid, but a
   coordinate that is not a `Float32` value can land in the bin next to the one `cv::remap`
