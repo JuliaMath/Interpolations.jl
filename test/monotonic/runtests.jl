@@ -2,6 +2,7 @@
 using Test
 using Interpolations
 using Unitful
+using ForwardDiff
 @testset "Monotonic" begin
     xa = [[0.0, 0.2, 0.5, 0.6, 0.9, 1.0],
           [0.0, 0.2, 0.5, 0.6, 0.9, 1.0]u"s"]
@@ -87,4 +88,23 @@ using Unitful
         FritschCarlsonMonotonicInterpolation()
     )
     @test interp.(x) ≈ y.a
+
+    # Branches must depend on values only, not on the partials of ForwardDiff.Dual
+    # (ForwardDiff >= 1.3 breaks ties in <, <= and == using the partials).
+    # Here y[3] == y[4], so the last secant is exactly zero.
+    @testset "ForwardDiff on a flat segment" begin
+        knots = [0.0, 0.3, 0.7, 1.0]
+        for (it, _) in itypes
+            f(p) = (itp = interpolate(knots, [0.0, -0.3 * p[1], p[2], -0.6], it); [itp(0.5), itp(0.85)])
+            p = [1.0, -0.6]
+            J_both = ForwardDiff.jacobian(f, p)                          # chunk [a, y3]
+            J_a = ForwardDiff.jacobian(q -> f([q[1], p[2]]), [p[1]])     # chunk [a]
+            h = 1e-6
+            fd_a = (f(p .+ [h, 0.0]) - f(p .- [h, 0.0])) / 2h            # central finite difference
+            @test J_both[:, 1] ≈ J_a[:, 1]
+            @test J_both[:, 1] ≈ fd_a atol = 1e-6
+            duals = ForwardDiff.Dual.(p, [1.0, 0.0], [0.0, 1.0])
+            @test ForwardDiff.value.(f(duals)) ≈ f(p)
+        end
+    end
 end

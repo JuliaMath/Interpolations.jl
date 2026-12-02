@@ -1,6 +1,6 @@
 # Indexing at a point
 @inline function (itp::GriddedInterpolation{T,N})(x::Vararg{Number,N}) where {T,N}
-    @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
+    @boundscheck (checkbounds(Bool, itp, just_dual_value.(x)...) || Base.throw_boundserror(itp, x))
     wis = weightedindexes((value_weights,), itpinfo(itp)..., x)
     InterpGetindex(itp)[wis...]
 end
@@ -62,6 +62,12 @@ end
     weightedindex(fs, degree(mode), knotvec, x, iclamp)
 end
 
+function weightedindex(fs::F, deg::Constant{Previous,Throw{OnGrid}}, knotvec, x, iclamp) where F
+    # iclamp is the left index of the enclosing interval. At its right knot,
+    # Previous takes the value at the knot itself.
+    pos = ifelse(knotvec[iclamp+1] <= just_dual_value.(x), iclamp+1, iclamp)
+    (position=pos, coefs=fmap(fs, deg, x - knotvec[pos]))
+end
 function weightedindex(fs::F, deg::Constant, knotvec, x, iclamp) where F
     pos, δx = positions(deg, knotvec,  x)
     (position=pos, coefs=fmap(fs, deg, δx))

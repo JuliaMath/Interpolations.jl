@@ -340,7 +340,10 @@ function calcTangents(::Type{TCoeffs}, x::AbstractVector{<:Number},
         else
             # If any consecutive secant lines change sign (i.e. curve changes direction), initialize the tangent to zero.
             # This is needed to make the interpolation monotonic. Otherwise set tangent to the average of the secants.
-            if Δ[k-1] * Δ[k] <= zero(Δ[k]^2)
+            # Branch on the values only: comparing ForwardDiff.Dual numbers also looks at their partials.
+            Δprev = just_dual_value(Δ[k-1])
+            Δcurr = just_dual_value(Δ[k])
+            if Δprev * Δcurr <= zero(Δcurr^2)
                 m[k] = zero(TCoeffs)
             else
                 m[k] =  (Δ[k-1] + Δ[k]) / 2.0
@@ -359,7 +362,7 @@ function calcTangents(::Type{TCoeffs}, x::AbstractVector{<:Number},
 
     # Second pass of FritschCarlson: adjust any non-monotonic tangents.
     for k ∈ eachindex(Δ)
-        if Δ[k] == zero(TCoeffs)
+        if iszero(just_dual_value(Δ[k]))
             m[k] = zero(TCoeffs)
             m[k+1] = zero(TCoeffs)
             continue
