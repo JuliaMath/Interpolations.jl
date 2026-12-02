@@ -101,6 +101,29 @@ using Test
     itp = linear_interpolation(xs, ys, extrapolation_bc = Flat())
     @test itp(8.3) ≈ ys[end]
 
+    @testset "Gradients along an extrapolated edge (#375)" begin
+        knots = [1.0, 2.0, 2.75, 4.0]
+        for itp in (interpolate([x*y for x in 1:4, y in 1:4], BSpline(Linear())),
+                    interpolate((knots, knots), [x*y for x in knots, y in knots], Gridded(Linear())))
+            etp = extrapolate(itp, Line())
+            @test Interpolations.gradient(etp, 2.5, 6.0) ≈ [6.0, 2.5]
+            @test Interpolations.gradient(etp, 5.0, 6.0) ≈ [4.0, 4.0]
+
+            etp = extrapolate(itp, (Reflect(), Line()))
+            @test Interpolations.gradient(etp, 5.5, 6.3) ≈ [-6.3, 2.5]
+
+            etp = extrapolate(itp, ((Line(), Flat()), Line()))
+            @test Interpolations.gradient(etp, 5.5, 6.0) ≈ [0.0, 4.0]
+            @test Interpolations.gradient(etp, -1.3, 2.4) ≈ [2.4, -1.3]
+        end
+
+        itp = interpolate([k*x*y for k in 1:2, x in 1:4, y in 1:4],
+                          (NoInterp(), BSpline(Linear()), BSpline(Linear())))
+        etp = extrapolate(itp, (Flat(), Line(), Flat()))
+        @test etp(1, 6.0, 2.5) ≈ 15.0
+        @test Interpolations.gradient(etp, 1, 6.0, 2.5) ≈ [2.5, 6.0]
+    end
+
     # Issue #288
     etp = extrapolate(interpolate(collect(1:12), NoInterp()) , 0)
     @test etp(0:23) == [0:12; zeros(Int, 11)]

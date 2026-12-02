@@ -22,6 +22,12 @@ end
     SVector(map(inds->InterpGetindex(itp)[inds...], wis))
 end
 
+@inline function hessian(itp::GriddedInterpolation{T,N}, x::Vararg{Number,N}) where {T,N}
+    @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
+    wis = weightedindexes((value_weights, gradient_weights, hessian_weights), itpinfo(itp)..., x)
+    symmatrix(map(inds->InterpGetindex(itp)[inds...], wis))
+end
+
 itpinfo(itp::GriddedInterpolation) = (tcollect(itpflag, itp), itp.knots)
 
 roundbounds(x::Integer, knotvec::AbstractVector) = gridded_roundbounds(x, knotvec)
