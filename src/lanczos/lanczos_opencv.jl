@@ -100,6 +100,11 @@ Matches OpenCV's `modules/imgproc/src/imgwarp.cpp` implementation:
   precision here, so axes beyond `Float32` resolution keep their `1/32`-pixel grid, but a
   coordinate that is not a `Float32` value can land in the bin next to the one `cv::remap`
   picks. For parity, pass OpenCV's `Float32` coordinate plus one.
+- The first array dimension is OpenCV's `x` (column) and the second is `y` (row). For an
+  image held as `img[row, col]`, `interpolate(permutedims(img), it)(x + 1, y + 1)` reproduces
+  `cv::remap` at the zero-based point `(x, y)`. Evaluating `img` itself at `(y + 1, x + 1)`
+  agrees only up to rounding (the last bits for `Float32`, now and then one grey level for
+  `UInt8`), because the lookup tables and the summation order are not symmetric in `x` and `y`.
 - `UInt8` inputs keep a `UInt8` padded coefficient buffer and use OpenCV's Q15 `Int16`
   lookup table (`Lanczos4Tab_i`, `INTER_REMAP_COEF_SCALE = 32768`) with `(sum + 16384) >> 15`.
 - `Float32` inputs keep a `Float32` padded coefficient buffer and use OpenCV's `Float32`
