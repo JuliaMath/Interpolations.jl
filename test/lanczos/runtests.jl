@@ -68,7 +68,8 @@ end
     @test (@inferred Lanczos4OpenCVFaithful()) === Lanczos4OpenCVFaithful{false}()
     @test Lanczos4OpenCVFaithful(simd=true) === Lanczos4OpenCVFaithful{true}()
     @test Lanczos4OpenCVFaithful(simd=false) === Lanczos4OpenCVFaithful{false}()
-    @test Interpolations.value_weights(Lanczos4OpenCVFaithful(), 0.0f0)[4] === 1.0f0
+    @test Interpolations.value_weights(
+        Lanczos4OpenCVFaithful(), Interpolations._Lanczos4OCVBin(0))[4] === 1.0f0
     @test Interpolations.value_weights(Lanczos4OpenCV(), 0.0)[4] == 1.0
     @test_throws ArgumentError Lanczos4OpenCVFaithful{Int}()
     @test_throws ArgumentError interpolate(zeros(Float64, 8, 8), Lanczos4OpenCVFaithful())

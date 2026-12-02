@@ -264,12 +264,6 @@ end
 @inline value_weights(::Lanczos4OpenCVFaithful, b::_Lanczos4OCVBin) =
     ntuple(k -> @inbounds(_LANCZOS4_OCV_TAB1D[k, b.bin + 1]), Val(8))
 
-@inline function value_weights(::Lanczos4OpenCVFaithful, δx::Real)
-    ix = round(Int, Float32(δx) * Float32(_OCV_INTER_TAB_SIZE), RoundNearest)
-    fbin = ix & (_OCV_INTER_TAB_SIZE - 1)
-    return ntuple(k -> @inbounds(_LANCZOS4_OCV_TAB1D[k, fbin + 1]), Val(8))
-end
-
 Base.@propagate_inbounds function (itp::LanczosInterpolation{UInt8,1,<:Lanczos4OpenCVFaithful})(x1::Number)
     @boundscheck (checkbounds(Bool, itp, x1) || Base.throw_boundserror(itp, (x1,)))
     ax1 = itp.parentaxes[1]
