@@ -87,8 +87,8 @@ function _lanczos4_opencv(δx)
 end
 
 """
-    Lanczos4OpenCVFaithful(; simd::Bool=false)
-    Lanczos4OpenCVFaithful{SIMD}()
+    Lanczos4OpenCVFaithful(; simd::Bool=false, fma::Bool=false)
+    Lanczos4OpenCVFaithful{SIMD,FMA}()
 
 Lanczos resampling reproducing OpenCV's `cv::remap(..., INTER_LANCZOS4)` on `UInt8`
 and `Float32` arrays.
@@ -109,19 +109,31 @@ Matches OpenCV's `modules/imgproc/src/imgwarp.cpp` implementation:
   lookup table (`Lanczos4Tab_i`, `INTER_REMAP_COEF_SCALE = 32768`) with `(sum + 16384) >> 15`.
 - `Float32` inputs keep a `Float32` padded coefficient buffer and use OpenCV's `Float32`
   lookup table (`Lanczos4Tab_f`):
-  - `simd = false` (default): preserves OpenCV's exact non-fused left-to-right summation
-    order for 0-ULP bit-identity with `cv::remap`.
+  - `simd = false` (default): preserves the non-fused left-to-right summation order of
+    OpenCV's source, for 0-ULP bit-identity with a `cv::remap` compiled without fused
+    multiply-add.
+  - `fma = true`: the same order with `a*b + c` fused the way GCC contracts it, for 0-ULP
+    bit-identity with a `cv::remap` compiled that way (`opencv-python-headless` 4.11 on
+    aarch64 Linux is). It differs from the default by rounding error, a few `eps(Float32)`
+    relative to the magnitude of the data, and is slow on CPUs without an FMA instruction.
+    It cannot be combined with `simd = true`.
   - `simd = true`: relaxes floating-point associativity to use 8-wide SIMD FMA (`muladd`)
     accumulation with pairwise reduction (`O(eps(Float32))` rounding difference from
     `cv::remap`, ~2× faster).
 """
-struct Lanczos4OpenCVFaithful{SIMD} <: AbstractLanczos
-    function Lanczos4OpenCVFaithful{SIMD}() where {SIMD}
+struct Lanczos4OpenCVFaithful{SIMD,FMA} <: AbstractLanczos
+    function Lanczos4OpenCVFaithful{SIMD,FMA}() where {SIMD,FMA}
         SIMD isa Bool || throw(ArgumentError("Lanczos4OpenCVFaithful type parameter must be a Bool, got $SIMD"))
-        return new{SIMD}()
+        FMA isa Bool ||
+            throw(ArgumentError("Lanczos4OpenCVFaithful: fma must be a Bool, got $FMA"))
+        SIMD && FMA &&
+            throw(ArgumentError("Lanczos4OpenCVFaithful: simd and fma cannot both be true"))
+        return new{SIMD,FMA}()
     end
 end
-Base.@constprop :aggressive Lanczos4OpenCVFaithful(; simd::Bool=false) = Lanczos4OpenCVFaithful{simd}()
+Lanczos4OpenCVFaithful{SIMD}() where {SIMD} = Lanczos4OpenCVFaithful{SIMD,false}()
+Base.@constprop :aggressive Lanczos4OpenCVFaithful(; simd::Bool=false, fma::Bool=false) =
+    Lanczos4OpenCVFaithful{simd,fma}()
 
 degree(::Lanczos4OpenCVFaithful) = 4
 lbound(ax::AbstractRange, ::Lanczos4OpenCVFaithful) = first(ax)
@@ -274,7 +286,11 @@ Base.@propagate_inbounds function (itp::LanczosInterpolation{UInt8,1,<:Lanczos4O
     return UInt8(clamp((s + Int32(16384)) >> 15, Int32(0), Int32(255)))
 end
 
-Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,1,Lanczos4OpenCVFaithful{false}})(x1::Number)
+# `a*b + c` as OpenCV's compiler emitted it: fused into one rounding (`fma = true`) or not
+@inline _ocv_mul_add(fused::Bool, a::Float32, b::Float32, c::Float32) =
+    fused ? fma(a, b, c) : a * b + c
+
+Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,1,Lanczos4OpenCVFaithful{false,FMA}})(x1::Number) where {FMA}
     @boundscheck (checkbounds(Bool, itp, x1) || Base.throw_boundserror(itp, (x1,)))
     ax1 = itp.parentaxes[1]
     ix0, fx = _lanczos4_ocv_quantize(ax1, x1)
@@ -282,7 +298,12 @@ Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,1,Lanczos4O
     P = popwrapper(A)
     px0 = ix0 - first(axes(A, 1)) + first(axes(P, 1))
     wcol = fx + 1
-    return foldl(+, ntuple(k -> @inbounds(P[px0 + k - 1] * _LANCZOS4_OCV_TAB1D[k, wcol]), Val(8)))
+    # cv::remap sees a vector as a one-row image, which it sums one tap at a time from zero
+    tot::Float32 = 0.0f0
+    @inbounds for k in 0:7
+        tot = _ocv_mul_add(FMA, P[px0 + k], _LANCZOS4_OCV_TAB1D[k + 1, wcol], tot)
+    end
+    return tot
 end
 
 @inline _pairwise_sum((x,)::Tuple{Any}) = x
@@ -296,7 +317,7 @@ end
 @inline _ocv_load8(W::Array{Float32,3}, base::Int, j::Int, l::Int) =
     SVector{8,Float32}(ntuple(k -> @inbounds(W[base + k, j, l]), Val(8)))
 
-Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,1,Lanczos4OpenCVFaithful{true}})(x1::Number)
+Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,1,Lanczos4OpenCVFaithful{true,false}})(x1::Number)
     @boundscheck (checkbounds(Bool, itp, x1) || Base.throw_boundserror(itp, (x1,)))
     ax1 = itp.parentaxes[1]
     ix0, fx = _lanczos4_ocv_quantize(ax1, x1)
@@ -333,7 +354,7 @@ Base.@propagate_inbounds function (itp::LanczosInterpolation{UInt8,2,<:Lanczos4O
     return UInt8(clamp((s + Int32(16384)) >> 15, Int32(0), Int32(255)))
 end
 
-Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,2,Lanczos4OpenCVFaithful{false}})(x1::Number, x2::Number)
+Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,2,Lanczos4OpenCVFaithful{false,FMA}})(x1::Number, x2::Number) where {FMA}
     @boundscheck (checkbounds(Bool, itp, x1, x2) || Base.throw_boundserror(itp, (x1, x2)))
     ax1, ax2 = itp.parentaxes
     ix0, fx = _lanczos4_ocv_quantize(ax1, x1)
@@ -344,26 +365,35 @@ Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,2,Lanczos4O
     py0 = iy0 - first(axes(A, 2)) + first(axes(P, 2))
     wcol = fx + 1
     wrow = fy + 1
+    W = _LANCZOS4_OCV_TAB_F
     tot::Float32 = 0.0f0
     if (ix0 >= first(ax1)) & (ix0 + 7 <= last(ax1)) & (iy0 >= first(ax2)) & (iy0 + 7 <= last(ax2))
-        for k1 in 0:7
+        # each row is `sum += S[0]*w[0] + S[1]*w[1] + ... + S[7]*w[7]`, which GCC contracts
+        # to one multiply and seven fused multiply-adds
+        @inbounds for k1 in 0:7
             py = py0 + k1
             base = k1 * 8
-            tot += foldl(+, ntuple(k -> @inbounds(P[px0 + k - 1, py] * _LANCZOS4_OCV_TAB_F[base + k, wcol, wrow]), Val(8)))
+            acc = P[px0 + 1, py] * W[base + 2, wcol, wrow]
+            acc = _ocv_mul_add(FMA, P[px0, py], W[base + 1, wcol, wrow], acc)
+            for k2 in 2:7
+                acc = _ocv_mul_add(FMA, P[px0 + k2, py], W[base + k2 + 1, wcol, wrow], acc)
+            end
+            tot += acc
         end
     else
+        # at the border cv::remap adds one tap at a time
         @inbounds for k1 in 0:7
             py = py0 + k1
             base = k1 * 8
             for k2 in 0:7
-                tot += P[px0 + k2, py] * _LANCZOS4_OCV_TAB_F[base + k2 + 1, wcol, wrow]
+                tot = _ocv_mul_add(FMA, P[px0 + k2, py], W[base + k2 + 1, wcol, wrow], tot)
             end
         end
     end
     return tot
 end
 
-Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,2,Lanczos4OpenCVFaithful{true}})(x1::Number, x2::Number)
+Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,2,Lanczos4OpenCVFaithful{true,false}})(x1::Number, x2::Number)
     @boundscheck (checkbounds(Bool, itp, x1, x2) || Base.throw_boundserror(itp, (x1, x2)))
     ax1, ax2 = itp.parentaxes
     ix0, fx = _lanczos4_ocv_quantize(ax1, x1)

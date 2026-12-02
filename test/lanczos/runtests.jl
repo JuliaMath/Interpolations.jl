@@ -111,6 +111,9 @@ end
     xq = 1:(1 / 32):24
     @test [itp_v(x) for x in xq] == [itp_col(x, 1) for x in xq] == [itp_row(1, x) for x in xq]
 
+    # cv::remap starts its sum from +0.0, so it never returns -0.0 (checked on OpenCV 4.11)
+    @test interpolate(fill(-0.0f0, 16), Lanczos4OpenCVFaithful())(8) === 0.0f0
+
     # 3D fallback path (positions / value_weights / N >= 3 UInt8 rounding)
     a3_u8 = reshape(UInt8[(i * 17) % 256 for i in 1:512], 8, 8, 8)
     itp3_u8 = interpolate(a3_u8, Lanczos4OpenCVFaithful())
@@ -168,9 +171,32 @@ end
         @test isapprox(v_simd, v_exact; atol=4 * eps(Float32(max(1.0f0, abs(v_exact)))))
     end
 
+    # fma=true: bit-for-bit parity with an OpenCV whose compiler fused the multiply-adds.
+    # Values are from opencv-python-headless 4.11.0 on aarch64 Linux, at points where that
+    # build and the default non-fused mode differ.
+    @test Lanczos4OpenCVFaithful(fma=true) === Lanczos4OpenCVFaithful{false,true}()
+    @test_throws ArgumentError Lanczos4OpenCVFaithful(simd=true, fma=true)
+    @test_throws ArgumentError Lanczos4OpenCVFaithful{false,1}()
+    itp_f32_fma = @inferred interpolate(p_f32, Lanczos4OpenCVFaithful(fma=true))
+    @test [itp_f32_fma(i, j) for i in axes(p_f32, 1), j in axes(p_f32, 2)] == p_f32
+    fqx = (7.53125, 3.28125, 8.53125, 0.375)   # two interior stencils, then two at the border
+    fqy = (4.15625, 7.625, 0.125, 3.5625)
+    cv_fused = Float32[-0x1.66a21ep6, 0x1.096b9cp2, 0x1.a92dcap5, 0x1.e21d9p5]
+    @test [itp_f32_fma(x + 1.0, y + 1.0) for (x, y) in zip(fqx, fqy)] == cv_fused
+    @test all([itp_f32(x + 1.0, y + 1.0) for (x, y) in zip(fqx, fqy)] .!= cv_fused)
+    v_f32 = p_f32[:, 5]
+    itp_v_f32 = interpolate(v_f32, Lanczos4OpenCVFaithful())
+    itp_v_fma = interpolate(v_f32, Lanczos4OpenCVFaithful(fma=true))
+    fqt = (6.65625, 3.9375, 10.46875)
+    cv_fused_1d = Float32[-0x1.8e96fp6, -0x1.295604p6, -0x1.09c896p5]
+    @test [itp_v_fma(i) for i in eachindex(v_f32)] == v_f32
+    @test [itp_v_fma(x + 1.0) for x in fqt] == cv_fused_1d
+    @test all([itp_v_f32(x + 1.0) for x in fqt] .!= cv_fused_1d)
+
     # Type stability & zero-allocation checks across direct, scaled, and filled-extrapolation calls
     _alloc2(f::F, x, y) where {F} = (f(x, y); @allocated f(x, y))
-    for (itp2, z) in ((itp_u8, 0x00), (itp_f32, 0.0f0), (itp_f32_simd, 0.0f0))
+    for (itp2, z) in ((itp_u8, 0x00), (itp_f32, 0.0f0), (itp_f32_simd, 0.0f0),
+        (itp_f32_fma, 0.0f0))
         T = eltype(itp2)
         etp2 = @inferred extrapolate(itp2, z)
         sitp2 = @inferred scale(itp2, 1:12, 1:12)
