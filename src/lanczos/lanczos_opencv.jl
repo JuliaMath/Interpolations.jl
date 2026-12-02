@@ -153,33 +153,11 @@ end
 
 function _build_lanczos4_ocv_tables()
     tab1d = Matrix{Float32}(undef, 8, _OCV_INTER_TAB_SIZE)
-    tab1d_i = Matrix{Int16}(undef, 8, _OCV_INTER_TAB_SIZE)
     scale = 1.0f0 / Float32(_OCV_INTER_TAB_SIZE)
     for b in 0:(_OCV_INTER_TAB_SIZE - 1)
         w = _lanczos4_opencv_imgwarp(Float32(b) * scale)
-        isum1 = 0
         for k in 1:8
             tab1d[k, b + 1] = w[k]
-            iv = _ocv_sat_short(w[k] * Float32(_OCV_REMAP_COEF_SCALE))
-            tab1d_i[k, b + 1] = iv
-            isum1 += Int(iv)
-        end
-        if isum1 != _OCV_REMAP_COEF_SCALE
-            diff1 = isum1 - _OCV_REMAP_COEF_SCALE
-            Mk = 5
-            mk = 5
-            for k in 5:6
-                if tab1d_i[k, b + 1] < tab1d_i[mk, b + 1]
-                    mk = k
-                elseif tab1d_i[k, b + 1] > tab1d_i[Mk, b + 1]
-                    Mk = k
-                end
-            end
-            if diff1 < 0
-                tab1d_i[Mk, b + 1] = Int16(Int(tab1d_i[Mk, b + 1]) - diff1)
-            else
-                tab1d_i[mk, b + 1] = Int16(Int(tab1d_i[mk, b + 1]) - diff1)
-            end
         end
     end
 
@@ -224,10 +202,10 @@ function _build_lanczos4_ocv_tables()
             end
         end
     end
-    return tab1d, tab1d_i, tab2d_f, tab2d_i
+    return tab1d, tab2d_f, tab2d_i
 end
 
-const (_LANCZOS4_OCV_TAB1D, _LANCZOS4_OCV_TAB1D_I, _LANCZOS4_OCV_TAB_F, _LANCZOS4_OCV_TAB_I) =
+const (_LANCZOS4_OCV_TAB1D, _LANCZOS4_OCV_TAB_F, _LANCZOS4_OCV_TAB_I) =
     _build_lanczos4_ocv_tables()
 
 struct _Lanczos4OCVBin
@@ -277,9 +255,12 @@ Base.@propagate_inbounds function (itp::LanczosInterpolation{UInt8,1,<:Lanczos4O
     P = popwrapper(A)
     px0 = ix0 - first(axes(A, 1)) + first(axes(P, 1))
     wcol = fx + 1
+    # cv::remap sees a vector as a one-row image: fy = 0, so only row k1 = 3 of the 2D table
+    # is nonzero, and the table's sum fix-up sits on tap (4, 4), outside that row.
+    base = 3 * 8
     s::Int32 = Int32(0)
     @inbounds @simd for k in 0:7
-        s += Int32(P[px0 + k]) * Int32(_LANCZOS4_OCV_TAB1D_I[k + 1, wcol])
+        s += Int32(P[px0 + k]) * Int32(_LANCZOS4_OCV_TAB_I[base + k + 1, wcol, 1])
     end
     return UInt8(clamp((s + Int32(16384)) >> 15, Int32(0), Int32(255)))
 end

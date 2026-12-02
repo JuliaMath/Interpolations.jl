@@ -77,9 +77,8 @@ end
     @test_throws ArgumentError interpolate(zeros(UInt16, 8, 8), Lanczos4OpenCVFaithful())
 
     # Verify LUT builder matches precompiled const tables
-    t1d, t1d_i, t2d_f, t2d_i = Interpolations._build_lanczos4_ocv_tables()
+    t1d, t2d_f, t2d_i = Interpolations._build_lanczos4_ocv_tables()
     @test t1d == Interpolations._LANCZOS4_OCV_TAB1D
-    @test t1d_i == Interpolations._LANCZOS4_OCV_TAB1D_I
     @test t2d_f == Interpolations._LANCZOS4_OCV_TAB_F
     @test t2d_i == Interpolations._LANCZOS4_OCV_TAB_I
 
@@ -102,6 +101,15 @@ end
         @test isapprox(itp1_simd(10.25f0), itp1(10.25f0); atol=1e-3)
         @test itp1(10.25f0) === itp1(10.25)
     end
+
+    # 1D UInt8 parity: cv::remap sees a vector as a one-row image (value from OpenCV 4.11)
+    v_u8 = UInt8[(i * i + 3i) % 256 for i in 1:24]
+    itp_v = interpolate(v_u8, Lanczos4OpenCVFaithful())
+    itp_col = interpolate(reshape(v_u8, :, 1), Lanczos4OpenCVFaithful())
+    itp_row = interpolate(reshape(v_u8, 1, :), Lanczos4OpenCVFaithful())
+    @test itp_v(16.53125) === UInt8(78)
+    xq = 1:(1 / 32):24
+    @test [itp_v(x) for x in xq] == [itp_col(x, 1) for x in xq] == [itp_row(1, x) for x in xq]
 
     # 3D fallback path (positions / value_weights / N >= 3 UInt8 rounding)
     a3_u8 = reshape(UInt8[(i * 17) % 256 for i in 1:512], 8, 8, 8)
