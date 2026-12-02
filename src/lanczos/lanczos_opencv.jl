@@ -96,6 +96,10 @@ and `Float32` arrays.
 Matches OpenCV's `modules/imgproc/src/imgwarp.cpp` implementation:
 - Evaluation coordinates are quantized onto OpenCV's `1/32`-pixel grid
   (`INTER_TAB_SIZE = 32`, round-to-nearest-even).
+- `cv::remap` reads its coordinates as `Float32`. `Float64` coordinates are quantized at full
+  precision here, so axes beyond `Float32` resolution keep their `1/32`-pixel grid, but a
+  coordinate that is not a `Float32` value can land in the bin next to the one `cv::remap`
+  picks. For parity, pass OpenCV's `Float32` coordinate plus one.
 - `UInt8` inputs keep a `UInt8` padded coefficient buffer and use OpenCV's Q15 `Int16`
   lookup table (`Lanczos4Tab_i`, `INTER_REMAP_COEF_SCALE = 32768`) with `(sum + 16384) >> 15`.
 - `Float32` inputs keep a `Float32` padded coefficient buffer and use OpenCV's `Float32`
