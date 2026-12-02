@@ -28,6 +28,12 @@ using Interpolations: degree,
     @test 1 < itp(1.5) < 2
     @test 99 < itp(99.5) < 100
 
+    # scaled axes
+    sitp = scale(itp, 0.0:0.5:99.0)
+    @test lbounds(sitp) == (0.0,)
+    @test ubounds(sitp) == (99.0,)
+    @test sitp.(0.0:0.5:99.0) ≈ X
+    @test sitp(0.25) ≈ itp(1.5)
 
     # symmetry check
     interpolant = itp.(X)
@@ -56,6 +62,12 @@ end
     # Test precision of Lanczos OpenCV4 #451, test not NaN
     @test itp(nextfloat(1.0)) ≈ itp(1.0)
 
+    # scaled axes
+    sitp = scale(itp, 0.0:0.5:99.0)
+    @test lbounds(sitp) == (0.0,)
+    @test ubounds(sitp) == (99.0,)
+    @test sitp.(0.0:0.5:99.0) ≈ X
+    @test sitp(0.25) ≈ itp(1.5)
 
     # symmetry check
     interpolant = itp.(X)

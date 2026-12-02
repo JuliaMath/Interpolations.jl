@@ -138,8 +138,6 @@ Base.@constprop :aggressive Lanczos4OpenCVFaithful(; simd::Bool=false, fma::Bool
     Lanczos4OpenCVFaithful{simd,fma}()
 
 degree(::Lanczos4OpenCVFaithful) = 4
-lbound(ax::AbstractRange, ::Lanczos4OpenCVFaithful) = first(ax)
-ubound(ax::AbstractRange, ::Lanczos4OpenCVFaithful) = last(ax)
 
 function interpolate(A::AbstractArray{T}, it::Lanczos4OpenCVFaithful) where {T<:Union{UInt8,Float32}}
     Apad = copy_with_padding(T, A, it)
