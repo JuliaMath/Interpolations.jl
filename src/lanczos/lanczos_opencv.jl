@@ -408,9 +408,8 @@ Base.@propagate_inbounds function (itp::LanczosInterpolation{Float32,2,Lanczos4O
 end
 
 Base.@propagate_inbounds function (itp::LanczosInterpolation{UInt8,N,<:Lanczos4OpenCVFaithful})(
-    x1::Number, x2::Number, x3::Number, xs::Vararg{Number}
+    x::Vararg{Number,N}
 ) where {N}
-    x = (x1, x2, x3, xs...)
     @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
     wis = weightedindexes((value_weights,), itpinfo(itp)..., x)
     val = InterpGetindex(itp)[wis...]

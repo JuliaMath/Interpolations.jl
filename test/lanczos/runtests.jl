@@ -131,6 +131,11 @@ end
     @test [itp_u8(i, j) for i in axes(p_u8, 1), j in axes(p_u8, 2)] == p_u8
     @test [itp_f32(i, j) for i in axes(p_f32, 1), j in axes(p_f32, 2)] == p_f32
 
+    # A wrong number of coordinates is rejected at the call, for UInt8 as for Float32
+    @test !applicable(itp3_u8, 4.0, 4.0, 4.0, 1)
+    @test !applicable(itp_u8, 5.0, 6.0, 1)
+    @test !applicable(itp_f32, 5.0, 6.0, 1)
+
     # 1/32-pixel quantization check: offsets within 1/64 of each other in the same bin agree identically
     @test itp_f32(5.25f0, 6.5f0) === itp_f32(5.25f0 + 0.001f0, 6.5f0 - 0.001f0)
     @test itp_u8(5.25f0, 6.5f0) === itp_u8(5.25f0 + 0.001f0, 6.5f0 - 0.001f0)
