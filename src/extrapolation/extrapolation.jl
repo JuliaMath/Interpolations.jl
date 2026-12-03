@@ -22,6 +22,9 @@ etpflag(etp::Extrapolation{T,N,ITPT,IT,ET}) where {T,N,ITPT,IT,ET} = etp.et
 
 BoundsCheckStyle(etp::AbstractExtrapolation) = CheckWillPass()
 
+lbounds(etp::AbstractExtrapolation) = lbounds(parent(etp))
+ubounds(etp::AbstractExtrapolation) = ubounds(parent(etp))
+
 """
 `extrapolate(itp, scheme)` adds extrapolation behavior to an interpolation
 object, according to the provided scheme.
