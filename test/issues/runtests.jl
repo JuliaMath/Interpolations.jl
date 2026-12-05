@@ -109,9 +109,9 @@ using Interpolations, Test, ForwardDiff
         itp = interpolate(A, BSpline(Linear()))
         etp = extrapolate(itp, Line())
         @test Interpolations.gradient(etp, 2, 2, 2) ≈ [0.2*0.6*0.8, 0.4*0.3*0.8, 0.4*0.6*0.4]
-        @test Interpolations.gradient(etp, 10, 2, 2) ≈ [0.2*0.6*0.8, 0.6*0.3*0.8, 0.6*0.6*0.4]
-        @test Interpolations.gradient(etp, 2, 10, 2) ≈ [0.2*0.9*0.8, 0.4*0.3*0.8, 0.4*0.9*0.4]
-        @test Interpolations.gradient(etp, 2, 2, 10) ≈ [0.2*0.6*1.2, 0.4*0.3*1.2, 0.4*0.6*0.4]
+        @test Interpolations.gradient(etp, 10, 2, 2) ≈ [0.2*0.6*0.8, 2.0*0.3*0.8, 2.0*0.6*0.4]
+        @test Interpolations.gradient(etp, 2, 10, 2) ≈ [0.2*3.0*0.8, 0.4*0.3*0.8, 0.4*3.0*0.4]
+        @test Interpolations.gradient(etp, 2, 2, 10) ≈ [0.2*0.6*4.0, 0.4*0.3*4.0, 0.4*0.6*0.4]
     end
 
     @testset "issue 213" begin
