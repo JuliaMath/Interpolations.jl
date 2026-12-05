@@ -117,6 +117,15 @@ using Test
             @test Interpolations.gradient(etp, -1.3, 2.4) ≈ [2.4, -1.3]
         end
 
+        # Squaring the knot spacing would overflow the integer or underflow the float.
+        for xs in (Int64[0, Int64(1) << 32], [0.0, 1e-200])
+            ys = [0, 2]
+            itp = interpolate((xs, ys), [Float64(x)*y for x in xs, y in ys], Gridded(Linear()))
+            etp = extrapolate(itp, Line())
+            x = xs[end]/2
+            @test Interpolations.gradient(etp, x, 4.0) == [4.0, x]
+        end
+
         itp = interpolate([k*x*y for k in 1:2, x in 1:4, y in 1:4],
                           (NoInterp(), BSpline(Linear()), BSpline(Linear())))
         etp = extrapolate(itp, (Flat(), Line(), Flat()))

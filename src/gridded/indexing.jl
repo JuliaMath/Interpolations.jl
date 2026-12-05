@@ -89,7 +89,7 @@ rescale_gridded(fs::F, coefs, Δx) where F =
 rescale_gridded(::Tuple{}, ::Tuple{}, Δx) = ()
 rescale_gridded(::typeof(value_weights), coefs, Δx) = coefs
 rescale_gridded(::typeof(gradient_weights), coefs, Δx) = coefs./Δx
-rescale_gridded(::typeof(hessian_weights), coefs, Δx) = coefs./Δx.^2
+rescale_gridded(::typeof(hessian_weights), coefs, Δx) = coefs./Δx./Δx
 
 @inline function (itp::GriddedInterpolation{T,N})(x::Vararg{Union{Number,AbstractVector},N}) where {T,N}
     @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
