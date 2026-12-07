@@ -13,6 +13,7 @@ Fixes:
 - Gridded scalar bounds checks use primal values, so ForwardDiff.jl dual numbers at the boundary no longer throw ([#663](https://github.com/JuliaMath/Interpolations.jl/pull/663))
 - `FritschCarlsonMonotonicInterpolation` tangents on flat segments are correct under ForwardDiff.jl ([#668](https://github.com/JuliaMath/Interpolations.jl/pull/668))
 - Scaled `Lanczos` interpolation uses the physical grid bounds ([#662](https://github.com/JuliaMath/Interpolations.jl/pull/662))
+- Indexing an interpolation by non-integers, e.g. `itp[2.5]`, raises an error pointing to `itp(2.5)` instead of a `StackOverflowError` ([#633](https://github.com/JuliaMath/Interpolations.jl/pull/633), for [#630](https://github.com/JuliaMath/Interpolations.jl/issues/630))
 - Gridded interpolations support `hessian` ([#673](https://github.com/JuliaMath/Interpolations.jl/pull/673))
 
 Maintenance:
