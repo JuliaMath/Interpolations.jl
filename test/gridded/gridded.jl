@@ -37,6 +37,13 @@ using OffsetArrays: OffsetArray
         end
 
         next = interpolate((knots,), values, Gridded(Constant{Next}()))
+        # Next takes the value at an exact knot, including the first one.
+        for i in eachindex(knots)
+            @test next(knots[i]) == values[i]
+        end
+        @test next(knots) == values
+        @test next(nextfloat(first(knots))) == values[2]
+        @test extrapolate(next, Flat())(first(knots) - 1) == first(values)
         nearest = interpolate((knots,), values, Gridded(Constant()))
         linear = interpolate((knots,), values, Gridded(Linear()))
         for i in 1:length(knots)-1

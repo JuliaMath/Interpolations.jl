@@ -49,9 +49,10 @@ end
 ceilbounds(x::Integer, knotvec::AbstractVector) = gridded_ceilbounds(x, knotvec)
 ceilbounds(x, knotvec::AbstractVector) = gridded_ceilbounds(x, knotvec)
 function gridded_ceilbounds(x, knotvec::AbstractVector)
-    i = find_knot_index(knotvec, x)
-    iclamp = max(i, first(axes1(knotvec)))
-    min(iclamp+1, last(axes1(knotvec)))
+    # find_knot_index is the index just before the first knot at or above x,
+    # so an exact knot (including the first one) maps to itself.
+    ax = axes1(knotvec)
+    clamp(find_knot_index(knotvec, x) + 1, first(ax), last(ax))
 end
 
 @inline find_knot_index(knotv, x) = searchsortedfirst(knotv, x, Base.Order.ForwardOrdering()) - 1
