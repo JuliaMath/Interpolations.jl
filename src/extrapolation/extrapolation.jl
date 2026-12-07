@@ -33,7 +33,8 @@ The scheme can take any of these values:
 
 * `Throw` - throws a BoundsError for out-of-bounds indices
 * `Flat` - for constant extrapolation, taking the closest in-bounds value
-* `Line` - linear extrapolation (the wrapped interpolation object must support gradient)
+* `Line` - linear extrapolation (requires the wrapped interpolation's gradient;
+  evaluating gradients along an extrapolated edge can also require its Hessian)
 * `Reflect` - reflecting extrapolation (indices must support `mod`)
 * `Periodic` - periodic extrapolation (indices must support `mod`)
 
@@ -57,7 +58,8 @@ count_interp_dims(::Type{<:Extrapolation{T,N,ITPT}}, n) where {T,N,ITPT} = count
     itpval = @inbounds(itp(xs...))
     ((xs == x) & allisreal(x)) && return itpval
     g = @inbounds gradient(itp, xs...)
-    extrapolate_value(eflag, skip_flagged_nointerp(itp, x), skip_flagged_nointerp(itp, xs), Tuple(g), itpval)
+    skipni = Base.Fix1(skip_flagged_nointerp, itp)
+    extrapolate_value(skipni(tcollect(etpflag, etp)), skipni(x), skipni(xs), Tuple(g), itpval)
 end
 @inline function (etp::Extrapolation{T,N})(x::Vararg{Union{Number,AbstractVector},N}) where {T,N}
     # The eltype of the args may change the return type
@@ -80,7 +82,17 @@ end
         xs = inbounds_position(eflag, bounds(itp), x, etp, x)
         g = @inbounds gradient(itp, xs...)
         skipni = Base.Fix1(skip_flagged_nointerp, itp)
-        SVector(map(extrapolate_gradient, skipni(eflag), skipni(x), skipni(xs), Tuple(g)))
+        flags, coords, mapped = skipni(eflag), skipni(x), skipni(xs)
+        slopes = SVector(map(mapped_slope, flags, skipni(bounds(itp)), coords))
+        offsets = SVector(map(line_offset, flags, coords, mapped))
+        # The extrapolated value is f(xs) + sum(offsets .* gradient(f, xs)).
+        # A linear extension also changes the gradient along the boundary.
+        direct = ifelse.(iszero.(offsets), slopes, 1) .* g
+        if any(!iszero, offsets) && any(!iszero, slopes)
+            h = @inbounds hessian(itp, xs...)
+            return direct + slopes .* (h * offsets)
+        end
+        return direct
     end
 end
 
@@ -184,7 +196,16 @@ extrapolate_axis((flagl,flagu)::Tuple{Line, Flag}, x, xs, g, val) =
 extrapolate_axis((flagl,flagu)::Tuple{Nothing, Line}, x, xs, g, val) =
     ifelse(x > xs, val + (x-xs)*g, val)
 
-extrapolate_gradient(::Flat, x, xs, g) = ifelse(x==xs, g, zero(g))
-extrapolate_gradient(::Flag, x, xs, g) = g
+line_offset(flag, x, xs) = extrapolate_axis(flag, x, xs, true, zero(x - xs))
+
+mapped_slope(::Flag, bounds, x) = 1
+mapped_slope(::Union{Flat,Line}, (l, u), x) = Int(l <= x <= u)
+mapped_slope(::Reflect, (l, u), x) = ifelse(mod(x-l, 2(u-l)) > u-l, -1, 1)
+function mapped_slope((lower, upper)::Tuple{Flag,Flag}, bounds, x)
+    # inbounds_index applies the lower rule first. A periodic or reflected
+    # lower rule already maps either side of the interval back into bounds.
+    flag = lower isa Union{Reflect,Periodic} || x < first(bounds) ? lower : upper
+    mapped_slope(flag, bounds, x)
+end
 
 include("filled.jl")
