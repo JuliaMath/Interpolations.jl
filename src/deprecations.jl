@@ -1,4 +1,25 @@
 # Removed with 0.16, indexing via non-integers
+# Only real-valued coordinates are errors. Every other index (integers, integer
+# vectors, `CartesianIndex` and vectors of them, logical masks, ...) is passed on to
+# the `AbstractArray` method, which accepts or rejects it as it always has.
+# The error replaces a `StackOverflowError` (#630), which was caused by
+# `Base.to_index(::AbstractInterpolation, ::Number) = x`.
+_check_integer_index(::Any) = nothing
+_check_integer_index(::Integer) = nothing
+_check_integer_index(::Number) = _noninteger_index_error()
+_check_integer_index(::AbstractVector{<:Integer}) = nothing
+_check_integer_index(::AbstractVector{<:Number}) = _noninteger_index_error()
+
+_noninteger_index_error() =
+    error("Indexing an AbstractInterpolation by non-integers is no longer supported in Interpolations.jl since v0.16. Use the function calling interface instead: `itp(i...)`.")
+
+# Any number of indices, not only N: Base's fallback for trailing indices (e.g.
+# `itp[2.5, 1]` on a 1-D interpolation) calls back into getindex with the same
+# arity, so restricting to N indices left that case recursing (#630).
+function getindex(itp::AbstractInterpolation{T,N}, i::Vararg{ExpandedIndexTypes}) where {T,N}
+    foreach(_check_integer_index, i)
+    return invoke(getindex, Tuple{AbstractArray{T,N}, Vararg{Any}}, itp, i...)
+end
 
 for T in (:Throw, :Flat, :Line, :Free, :Periodic, :Reflect, :InPlace, :InPlaceQ)
     @eval begin
