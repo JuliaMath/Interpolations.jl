@@ -167,6 +167,30 @@ using Interpolations, Test, ForwardDiff
         @test_throws ErrorException Interpolations.symsize(Val(2))
         @test_throws ErrorException Interpolations.symsize(Val(33))
     end
+    @testset "issue 675: primal bounds for gridded gradient and hessian" begin
+        xs, ys = [1.0, 2.0, 4.0], [1.0, 3.0, 4.0]
+        A = [1.0 2.0 3.0; 4.0 5.0 6.0; 7.0 8.0 10.0]
+        itp = interpolate((xs, ys), A, Gridded(Linear()))
+        g(v) = sum(Interpolations.gradient(itp, v...))
+        h(v) = sum(Interpolations.hessian(itp, v...))
+        # Corners and edges, including the upper knots that used to throw.
+        for p in ([4.0, 2.0], [1.0, 4.0], [4.0, 4.0], [1.0, 1.0], [2.5, 2.0])
+            @test ForwardDiff.gradient(v -> itp(v...), p) ≈ Interpolations.gradient(itp, p...)
+            @test ForwardDiff.gradient(g, p) isa Vector{Float64}
+            @test ForwardDiff.gradient(h, p) isa Vector{Float64}
+            @test ForwardDiff.hessian(v -> itp(v...), p) ≈ Interpolations.hessian(itp, p...)
+        end
+        # 1-D: the derivative of the gradient at the last knot.
+        itp1 = interpolate(([-3.0, -1.0, 0.0],), [1.0, 4.0, 2.0], Gridded(Linear()))
+        @test ForwardDiff.derivative(x -> Interpolations.gradient(itp1, x)[1], 0.0) == 0
+        @test ForwardDiff.derivative(x -> Interpolations.hessian(itp1, x)[1], 0.0) == 0
+        # Coordinates just outside the knots must still throw.
+        for p in ((nextfloat(4.0), 2.0), (2.0, prevfloat(1.0)))
+            duals = ForwardDiff.Dual.(p, 1.0)
+            @test_throws BoundsError Interpolations.gradient(itp, duals...)
+            @test_throws BoundsError Interpolations.hessian(itp, duals...)
+        end
+    end
     @testset "issue 645: primal gridded bounds" begin
         knots = [-3.0, -1.0, 0.0]
         values = 3 .* knots .+ 7
