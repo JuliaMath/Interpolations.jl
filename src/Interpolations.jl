@@ -133,7 +133,9 @@ twotuple(x, y) = (x, y)
 """
     bounds(itp::AbstractInterpolation)
 
-Return the `bounds` of the domain of `itp` as a tuple of `(min, max)` pairs for each coordinate. This is best explained by example:
+Return the `bounds` of the domain of `itp` as a tuple of `(min, max)` pairs for each coordinate.
+For an extrapolation, these are the bounds of the interpolation it wraps, beyond which it extrapolates.
+This is best explained by example:
 
 ```jldoctest
 julia> itp = interpolate([1 2 3; 4 5 6], BSpline(Linear()));

@@ -105,6 +105,15 @@ using Test
     etp = extrapolate(interpolate(collect(1:12), NoInterp()) , 0)
     @test etp(0:23) == [0:12; zeros(Int, 11)]
 
+    # Issue #537
+    sitp = scale(interpolate(rand(10, 5), BSpline(Linear())), 0.0:0.5:4.5, 2:6)
+    for etp in (linear_interpolation((1:10, 1:10), rand(10, 10)), extrapolate(sitp, Flat()), extrapolate(sitp, NaN),
+                extrapolate(interpolate(([1.0, 2.5, 4.0],), [1.0, 2.0, 3.0], Gridded(Linear())), (Line(),)))
+        @test bounds(etp) == bounds(parent(etp))
+        @test bounds(etp, 1) == bounds(parent(etp), 1)
+    end
+    @test bounds(extrapolate(sitp, Periodic())) == ((0.0, 4.5), (2, 6))
+
     include("type-stability.jl")
     include("non1.jl")
     include("periodic.jl")
