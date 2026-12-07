@@ -1,9 +1,23 @@
 For a comprehensive list of changes, see [Releases](https://github.com/JuliaMath/Interpolations.jl/releases).
 
-# Unreleased
+# v0.17.0
 
 Breaking changes:
-- ChainRulesCore.jl is now a weak dependency, and the `rrule` for interpolations is provided by a package extension. It is only available once ChainRulesCore (or a package that loads it, such as Zygote) is loaded. Interpolations no longer exports `rrule`; use `ChainRulesCore.rrule` or `using ChainRulesCore: rrule`.
+- ChainRulesCore.jl is now a weak dependency, and the `rrule` for interpolations is provided by a package extension. It is only available once ChainRulesCore (or a package that loads it, such as Zygote) is loaded. Interpolations no longer exports `rrule`; use `ChainRulesCore.rrule` or `using ChainRulesCore: rrule`. ([#666](https://github.com/JuliaMath/Interpolations.jl/pull/666))
+
+Fixes:
+- Fix gradients of `Line`, `Flat`, `Reflect` and `Periodic` extrapolations along extrapolated edges of multidimensional interpolations. `Line` gradients along an edge now use the wrapped interpolation's Hessian. ([#673](https://github.com/JuliaMath/Interpolations.jl/pull/673))
+- `bounds`, `lbounds` and `ubounds` of an extrapolation return the bounds of the interpolation it wraps ([#674](https://github.com/JuliaMath/Interpolations.jl/pull/674))
+- Gridded `Constant{Previous}` interpolation takes the value at an exact knot, including the last knot ([#664](https://github.com/JuliaMath/Interpolations.jl/pull/664))
+- Gridded `Constant{Next}` interpolation takes the value at the first knot instead of the second
+- Gridded scalar bounds checks use primal values, so ForwardDiff.jl dual numbers at the boundary no longer throw ([#663](https://github.com/JuliaMath/Interpolations.jl/pull/663))
+- `FritschCarlsonMonotonicInterpolation` tangents on flat segments are correct under ForwardDiff.jl ([#668](https://github.com/JuliaMath/Interpolations.jl/pull/668))
+- Scaled `Lanczos` interpolation uses the physical grid bounds ([#662](https://github.com/JuliaMath/Interpolations.jl/pull/662))
+- Indexing an interpolation by non-integers, e.g. `itp[2.5]`, raises an error pointing to `itp(2.5)` instead of a `StackOverflowError` ([#633](https://github.com/JuliaMath/Interpolations.jl/pull/633), for [#630](https://github.com/JuliaMath/Interpolations.jl/issues/630))
+- Gridded interpolations support `hessian` ([#673](https://github.com/JuliaMath/Interpolations.jl/pull/673))
+
+Maintenance:
+- Widen JLArrays.jl test compat to 0.2, 0.3.3, 0.4.2, 0.5 ([#658](https://github.com/JuliaMath/Interpolations.jl/pull/658))
 
 # v0.16.1
 
