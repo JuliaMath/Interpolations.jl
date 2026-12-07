@@ -39,7 +39,6 @@ export
 
 using LinearAlgebra, SparseArrays
 using StaticArrays, WoodburyMatrices, Ratios, AxisAlgorithms, OffsetArrays
-using ChainRulesCore
 
 using Base: @propagate_inbounds, HasEltype, EltypeUnknown, HasLength, IsInfinite,
     SizeUnknown, Indices
@@ -134,7 +133,9 @@ twotuple(x, y) = (x, y)
 """
     bounds(itp::AbstractInterpolation)
 
-Return the `bounds` of the domain of `itp` as a tuple of `(min, max)` pairs for each coordinate. This is best explained by example:
+Return the `bounds` of the domain of `itp` as a tuple of `(min, max)` pairs for each coordinate.
+For an extrapolation, these are the bounds of the interpolation it wraps, beyond which it extrapolates.
+This is best explained by example:
 
 ```jldoctest
 julia> itp = interpolate([1 2 3; 4 5 6], BSpline(Linear()));
@@ -458,6 +459,9 @@ just_dual_value(x::Number) = x
 Base.hash(x::AbstractInterpolation, h::UInt) = Base.hash_uint(3h - objectid(x))
 Base.hash(x::AbstractExtrapolation, h::UInt) = Base.hash_uint(3h - objectid(x))
 
+# Implemented in ext/InterpolationsChainRulesCoreExt.jl
+function rrule end
+
 include("nointerp/nointerp.jl")
 include("b-splines/b-splines.jl")
 include("gridded/gridded.jl")
@@ -471,7 +475,6 @@ include("deprecations.jl")
 include("lanczos/lanczos.jl")
 include("lanczos/lanczos_opencv.jl")
 include("iterate.jl")
-include("chainrules/chainrules.jl")
 include("hermite/cubic.jl")
 include("gpu_support.jl")
 

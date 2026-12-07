@@ -1,6 +1,6 @@
 # Indexing at a point
 @inline function (itp::GriddedInterpolation{T,N})(x::Vararg{Number,N}) where {T,N}
-    @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
+    @boundscheck (checkbounds(Bool, itp, just_dual_value.(x)...) || Base.throw_boundserror(itp, x))
     wis = weightedindexes((value_weights,), itpinfo(itp)..., x)
     InterpGetindex(itp)[wis...]
 end
@@ -20,6 +20,12 @@ end
     @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
     wis = weightedindexes((value_weights, gradient_weights), itpinfo(itp)..., x)
     SVector(map(inds->InterpGetindex(itp)[inds...], wis))
+end
+
+@inline function hessian(itp::GriddedInterpolation{T,N}, x::Vararg{Number,N}) where {T,N}
+    @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
+    wis = weightedindexes((value_weights, gradient_weights, hessian_weights), itpinfo(itp)..., x)
+    symmatrix(map(inds->InterpGetindex(itp)[inds...], wis))
 end
 
 itpinfo(itp::GriddedInterpolation) = (tcollect(itpflag, itp), itp.knots)
@@ -62,6 +68,12 @@ end
     weightedindex(fs, degree(mode), knotvec, x, iclamp)
 end
 
+function weightedindex(fs::F, deg::Constant{Previous,Throw{OnGrid}}, knotvec, x, iclamp) where F
+    # iclamp is the left index of the enclosing interval. At its right knot,
+    # Previous takes the value at the knot itself.
+    pos = ifelse(knotvec[iclamp+1] <= just_dual_value.(x), iclamp+1, iclamp)
+    (position=pos, coefs=fmap(fs, deg, x - knotvec[pos]))
+end
 function weightedindex(fs::F, deg::Constant, knotvec, x, iclamp) where F
     pos, δx = positions(deg, knotvec,  x)
     (position=pos, coefs=fmap(fs, deg, δx))
@@ -77,7 +89,7 @@ rescale_gridded(fs::F, coefs, Δx) where F =
 rescale_gridded(::Tuple{}, ::Tuple{}, Δx) = ()
 rescale_gridded(::typeof(value_weights), coefs, Δx) = coefs
 rescale_gridded(::typeof(gradient_weights), coefs, Δx) = coefs./Δx
-rescale_gridded(::typeof(hessian_weights), coefs, Δx) = coefs./Δx.^2
+rescale_gridded(::typeof(hessian_weights), coefs, Δx) = coefs./Δx./Δx
 
 @inline function (itp::GriddedInterpolation{T,N})(x::Vararg{Union{Number,AbstractVector},N}) where {T,N}
     @boundscheck (checkbounds(Bool, itp, x...) || Base.throw_boundserror(itp, x))
