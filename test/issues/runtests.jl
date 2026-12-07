@@ -202,5 +202,18 @@ using Interpolations, Test, ForwardDiff
         @test etp[[true, false, true, false, true, false, true, false]] == [1.0, 3.0, 5.0, 7.0]
         @test itp[CartesianIndex(2, 3)] == A[2, 3]
         @test_throws "Indexing an AbstractInterpolation by non-integers is no longer supported" etp[[1.5, 2.5]]
+        # Trailing indices: a number of indices different from the dimensionality
+        msg = "Indexing an AbstractInterpolation by non-integers is no longer supported"
+        @test_throws msg itp1[2.5, 1]
+        @test_throws msg itp1[2, 1.5]
+        @test_throws msg itp1[2.5, 1, 1]
+        @test_throws msg etp[2.5, 1]
+        @test_throws msg itp[2.5, 3.5, 1]
+        @test_throws msg itp[CartesianIndex(2), 1.5]
+        @test itp1[2, 1] == 2.0
+        @test itp1[2, 1, 1] == 2.0
+        @test itp[2, 3, 1] == A[2, 3]
+        @test itp[2:3, 3, 1] == A[2:3, 3]
+        @test etp[2, 1] == 2.0
     end
 end

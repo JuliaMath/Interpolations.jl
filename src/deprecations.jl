@@ -13,7 +13,10 @@ _check_integer_index(::AbstractVector{<:Number}) = _noninteger_index_error()
 _noninteger_index_error() =
     error("Indexing an AbstractInterpolation by non-integers is no longer supported in Interpolations.jl since v0.16. Use the function calling interface instead: `itp(i...)`.")
 
-function getindex(itp::AbstractInterpolation{T,N}, i::Vararg{ExpandedIndexTypes,N}) where {T,N}
+# Any number of indices, not only N: Base's fallback for trailing indices (e.g.
+# `itp[2.5, 1]` on a 1-D interpolation) calls back into getindex with the same
+# arity, so restricting to N indices left that case recursing (#630).
+function getindex(itp::AbstractInterpolation{T,N}, i::Vararg{ExpandedIndexTypes}) where {T,N}
     foreach(_check_integer_index, i)
     return invoke(getindex, Tuple{AbstractArray{T,N}, Vararg{Any}}, itp, i...)
 end
