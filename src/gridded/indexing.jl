@@ -75,6 +75,11 @@ function weightedindex(fs::F, deg::Constant{Previous,Throw{OnGrid}}, knotvec, x,
     pos = ifelse(knotvec[iclamp+1] <= just_dual_value.(x), iclamp+1, iclamp)
     (position=pos, coefs=fmap(fs, deg, x - knotvec[pos]))
 end
+function weightedindex(fs::F, deg::Union{Constant{Nearest,Throw{OnGrid}},Constant{Next,Throw{OnGrid}}}, knotvec, x, iclamp) where F
+    select_knot = deg isa Constant{Nearest} ? roundbounds : ceilbounds
+    pos = fast_trunc(Int, select_knot(just_dual_value.(x), knotvec))
+    (position=pos, coefs=fmap(fs, deg, x - knotvec[pos]))
+end
 function weightedindex(fs::F, deg::Constant, knotvec, x, iclamp) where F
     pos, δx = positions(deg, knotvec,  x)
     (position=pos, coefs=fmap(fs, deg, δx))

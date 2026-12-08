@@ -1,5 +1,6 @@
 using Interpolations, Test
 using OffsetArrays: OffsetArray
+using Unitful
 
 @testset "Constant Previous at grid knots" begin
     two_knots = interpolate(([1, 2],), [10, 20], Gridded(Constant{Previous}()))
@@ -84,6 +85,36 @@ using OffsetArrays: OffsetArray
         @test offset_itp(offset_knots[i]) == offset_values[i]
     end
     @test offset_itp(3.0) == 20.0
+end
+
+@testset "Gridded nearest neighbor with a periodic boundary condition" begin
+    knots = [0.0, 2.0, 8.0]
+    itp = interpolate((knots,), [10, 20, 30], Gridded(Constant(Periodic())))
+    @test itp([0.0, 1.0, 4.0, 6.0, 8.0]) == [10, 20, 20, 30, 30]
+end
+
+@testset "Constant interpolation at ordered floating-point knots" begin
+    nearest = interpolate(([-Inf, 0.0, 4.0],), [10, 20, 30], Gridded(Constant()))
+    @test nearest(-Inf) == 10
+    next = interpolate(([-0.0, 2.0],), [10, 20], Gridded(Constant{Next}()))
+    # Next follows searchsortedfirst ordering, which distinguishes the two zeros.
+    @test next([-0.0, +0.0]) == [10, 20]
+end
+
+@testset "Constant interpolation with Unitful knots" begin
+    knots = [0, 2, 5]u"s"
+    values = [10, 20, 30]u"m"
+    nearest = constant_interpolation(knots, values)
+    next = interpolate((knots,), values, Gridded(Constant{Next}()))
+    @test nearest(2u"s") == 20u"m"
+    @test nearest([0, 1, 3, 5]u"s") == [10, 20, 20, 30]u"m"
+    @test next([0, 1, 2, 3, 5]u"s") == [10, 20, 20, 30, 30]u"m"
+
+    levels = [10, 30]u"K"
+    grid = [11 12; 21 22; 31 32]u"m"
+    itp = interpolate((knots, levels), grid, (Gridded(Constant()), Gridded(Constant{Previous}())))
+    @test itp(1u"s", 25u"K") == 21u"m"
+    @test extrapolate(itp, Flat())(6u"s", 30u"K") == 32u"m"
 end
 
 @testset "LinearTests" begin
