@@ -87,6 +87,12 @@ using Unitful
     @test offset_itp(3.0) == 20.0
 end
 
+@testset "Gridded nearest neighbor with a periodic boundary condition" begin
+    knots = [0.0, 2.0, 8.0]
+    itp = interpolate((knots,), [10, 20, 30], Gridded(Constant(Periodic())))
+    @test itp([0.0, 1.0, 4.0, 6.0, 8.0]) == [10, 20, 20, 30, 30]
+end
+
 @testset "Constant interpolation at ordered floating-point knots" begin
     nearest = interpolate(([-Inf, 0.0, 4.0],), [10, 20, 30], Gridded(Constant()))
     @test nearest(-Inf) == 10
