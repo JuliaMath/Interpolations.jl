@@ -391,16 +391,22 @@ end
     dest .= gradient(itp, x...)
 end
 function gradient!(dest, itp::AbstractInterpolation, x::Vararg{UnexpandedIndexTypes})
-    gradient!(dest, itp, to_indices(itp, x)...)
+    xi = to_indices(itp, x)
+    xi == x && error("gradient! of $itp not supported for position $x")
+    gradient!(dest, itp, xi...)
 end
 function hessian(itp::AbstractInterpolation, x::Vararg{UnexpandedIndexTypes})
-    hessian(itp, to_indices(itp, x)...)
+    xi = to_indices(itp, x)
+    xi == x && error("hessian of $itp not supported for position $x")
+    hessian(itp, xi...)
 end
 @propagate_inbounds function hessian!(dest, itp::AbstractInterpolation{T,N}, x::Vararg{Number,N}) where {T,N}
     dest .= hessian(itp, x...)
 end
 function hessian!(dest, itp::AbstractInterpolation, x::Vararg{UnexpandedIndexTypes})
-    hessian!(dest, itp, to_indices(itp, x)...)
+    xi = to_indices(itp, x)
+    xi == x && error("hessian! of $itp not supported for position $x")
+    hessian!(dest, itp, xi...)
 end
 
 # @inline function (itp::AbstractInterpolation)(x::Vararg{ExpandedIndexTypes})
