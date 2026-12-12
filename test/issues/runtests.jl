@@ -275,4 +275,23 @@ using Interpolations, Test, ForwardDiff
         @test itp[2:3, 3, 1] == A[2:3, 3]
         @test etp[2, 1] == 2.0
     end
+
+    @testset "issue 458" begin
+        # A position that cannot be expanded into numbers throws an error, not a StackOverflowError
+        itp = interpolate(log.(0.5:0.1:5), BSpline(Cubic(Line(OnGrid()))))
+        itp2 = interpolate(rand(4, 4), BSpline(Linear()))
+        g = zeros(2)
+        h = zeros(2, 2)
+        @test_throws ErrorException Interpolations.gradient(itp, [1.0, 1.05])
+        @test_throws ErrorException Interpolations.gradient!(g, itp, [1.0, 1.05])
+        @test_throws ErrorException Interpolations.hessian(itp, [1.0, 1.05])
+        @test_throws ErrorException Interpolations.hessian!(h, itp, [1.0, 1.05])
+        @test_throws ErrorException Interpolations.gradient!(g, itp2, 1.5)
+        @test_throws ErrorException Interpolations.hessian(itp2, 1.5)
+        @test_throws ErrorException Interpolations.hessian!(h, itp2, 1.5)
+        # Positions given as a CartesianIndex are still expanded
+        @test Interpolations.gradient!(g, itp2, CartesianIndex(2, 3)) == Interpolations.gradient(itp2, 2, 3)
+        @test Interpolations.hessian(itp2, CartesianIndex(2, 3)) == Interpolations.hessian(itp2, 2, 3)
+        @test Interpolations.hessian!(h, itp2, CartesianIndex(2, 3)) == Interpolations.hessian(itp2, 2, 3)
+    end
 end
