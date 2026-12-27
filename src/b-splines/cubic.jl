@@ -106,13 +106,14 @@ function inner_system_diags(::Type{T}, n::Int, ::Cubic) where {T}
 end
 
 """
-`Cubic{Flat}` `OnGrid` amounts to setting `y_1'(x) = 0` at `x = 1`.
+`Cubic{Flat}` `OnGrid` and `Cubic{Reflect}` `OnGrid` amount to setting
+`y_1'(x) = 0` at `x = 1`.
 Applying this condition yields
 
     -cm + cp = 0
 """
 function prefiltering_system(::Type{T}, ::Type{TC}, n::Int,
-                             degree::Cubic{Flat{OnGrid}}) where {T,TC}
+                             degree::Cubic{BC}) where {T,TC,BC<:Union{Flat{OnGrid},Reflect{OnGrid}}}
     dl, d, du = inner_system_diags(T, n, degree)
     d[1] = d[end] = -oneunit(T)
     du[1] = dl[end] = zero(T)
@@ -124,7 +125,8 @@ function prefiltering_system(::Type{T}, ::Type{TC}, n::Int,
 end
 
 """
-`Cubic{Flat}`, `OnCell` amounts to setting `y_1'(x) = 0` at `x = 1/2`.
+`Cubic{Flat}` `OnCell` and `Cubic{Reflect}` `OnCell` amount to setting
+`y_1'(x) = 0` at `x = 1/2`.
 Applying this condition yields
 
     -9/8 cm + 11/8 c - 3/8 cp + 1/8 cpp = 0
@@ -138,7 +140,7 @@ were to use `y_0'(x)` we would have to introduce new coefficients, so that would
 close the system. Instead, we extend the outermost polynomial for an extra half-cell.)
 """
 function prefiltering_system(::Type{T}, ::Type{TC}, n::Int,
-                             degree::Cubic{Flat{OnCell}}) where {T,TC}
+                             degree::Cubic{BC}) where {T,TC,BC<:Union{Flat{OnCell},Reflect{OnCell}}}
     dl, d, du = inner_system_diags(T,n,degree)
     d[1] = d[end] = -9
     du[1] = dl[end] = 11
