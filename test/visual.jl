@@ -18,7 +18,7 @@ Gtypes = (OnCell, OnGrid)
 degrees = (
     Constant(), Linear(),
     [Quadratic(T(G())) for T in Btypes, G in Gtypes]...,
-    [Cubic(T(G())) for T in Btypes[1:end-1], G in Gtypes]...,  # no Reflect for Cubic
+    [Cubic(T(G())) for T in Btypes, G in Gtypes]...,
 )
 Etypes = (Flat, Line, Reflect, Periodic)
 

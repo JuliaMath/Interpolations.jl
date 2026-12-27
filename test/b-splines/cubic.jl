@@ -12,7 +12,7 @@
         xmax2, ymax2 = 30, 10
         A2 = Float64[f2(x, y) for x in 1:xmax2, y in 1:ymax2]
 
-        for BC in (Line, Flat, Free, Periodic), GT in (OnGrid, OnCell)
+        for BC in (Line, Flat, Free, Periodic, Reflect), GT in (OnGrid, OnCell)
             for (A, f) in ((A0, f0), (A1, f1))
                 itp1 = @inferred(constructor(copier(A), BSpline(Cubic(BC(GT())))))
                 ax1 = axes(itp1)[1]
@@ -64,7 +64,7 @@
 
     for (constructor, copier) in ((interpolate, identity), (interpolate!, copy))
 
-        for BC in (Line, Flat, Free, Periodic), GT in (OnGrid,OnCell)
+        for BC in (Line, Flat, Free, Periodic, Reflect), GT in (OnGrid,OnCell)
 
             itp = constructor(copier(A), BSpline(Cubic(BC(GT()))))
             # test that inner region is close to data
@@ -85,6 +85,16 @@
     itp_flat_c = interpolate(A, BSpline(Cubic(Flat(OnCell()))))
     @test Interpolations.gradient(itp_flat_c,0.5)[1] ≈ 0 atol=eps()
     @test Interpolations.gradient(itp_flat_c,ix[end] + 0.5)[1] ≈ 0 atol=eps()
+
+    # Reflect(OnGrid()) is the periodic spline of the mirrored data
+    B = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0]
+    itp_reflect_g = interpolate(B, BSpline(Cubic(Reflect(OnGrid()))))
+    itp_mirrored = interpolate([B; B[end-1:-1:2]], BSpline(Cubic(Periodic(OnGrid()))))
+    @test all(x -> itp_reflect_g(x) ≈ itp_mirrored(x), 1:0.1:6)
+
+    itp_reflect_c = interpolate(B, BSpline(Cubic(Reflect(OnCell()))))
+    @test Interpolations.gradient(itp_reflect_c,0.5)[1] ≈ 0 atol=1e-12
+    @test Interpolations.gradient(itp_reflect_c,6.5)[1] ≈ 0 atol=1e-12
 
     # Can construct from coefficients
     itp = interpolate(rand(5, 9), BSpline(Cubic(Flat(OnGrid()))))
