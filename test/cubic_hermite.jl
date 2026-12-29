@@ -121,4 +121,15 @@ end
 
 @testset "Hermite" begin
     cubic_hermite_test()
+
+    @testset "Translated cubic" begin
+        # y = ((x - a) / h)^3 with exactly representable knots and midpoint.
+        a = 2.0^52 + 1
+        h = 4.0
+        ch = CubicHermite([a, a + h], [0.0, 1.0], [0.0, 3 / h])
+        x = a + h / 2
+        @test ch(x) == 1 / 8
+        @test Interpolations.gradient(ch, x) == 3 / (4h)
+        @test Interpolations.hessian(ch, x) == 3 / h^2
+    end
 end
