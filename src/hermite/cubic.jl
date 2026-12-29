@@ -69,10 +69,13 @@ function (ch::CubicHermite)(x::Float64)::Float64
     dydx1 = ch.dydxs[i]
     dydx2 = ch.dydxs[i+1]
     # Corless, A Graduate Introduction to Numerical Methods, equation 14.10:
-    c1 = (2x - 3x1 + x2) * (x - x2) * (x - x2) / (h * h * h)
-    c2 = -(2x - 3x2 + x1) * (x - x1) * (x - x1) / (h * h * h)
-    d1 = (x - x1) * (x - x2) * (x - x2) / (h * h)
-    d2 = (x - x2) * (x - x1) * (x - x1) / (h * h)
+    # Form both distances before scaling to avoid cancellation far from the origin.
+    u = (x - x1) / h
+    v = (x2 - x) / h
+    c1 = (1 + 2u) * v * v
+    c2 = (1 + 2v) * u * u
+    d1 = (x - x1) * v * v
+    d2 = (x - x2) * u * u
     c1 * y1 + c2 * y2 + d1 * dydx1 + d2 * dydx2
 end
 
@@ -106,9 +109,11 @@ function gradient(ch::CubicHermite, x::Float64)::Float64
     dydx1 = ch.dydxs[i]
     dydx2 = ch.dydxs[i+1]
     # Corless, A Graduate Introduction to Numerical Methods, equation 14.11:
-    c1 = 6 * (x - x2) * (x - x1) / (h * h * h)
-    d1 = (x - x2) * (3x - 2x1 - x2) / (h * h)
-    d2 = (x - x1) * (3x - 2x2 - x1) / (h * h)
+    u = (x - x1) / h
+    v = (x2 - x) / h
+    c1 = -6 * u * v / h
+    d1 = v * (v - 2u)
+    d2 = u * (u - 2v)
     c1 * (y1 - y2) + d1 * dydx1 + d2 * dydx2
 end
 
@@ -145,8 +150,10 @@ function hessian(ch::CubicHermite, x::Float64)::Float64
     dydx1 = ch.dydxs[i]
     dydx2 = ch.dydxs[i+1]
     # Corless, A Graduate Introduction to Numerical Methods, equation 14.12:
-    c1 = 6 * (2x - x1 - x2) / (h * h * h)
-    d1 = 2 * (3x - 2x2 - x1) / (h * h)
-    d2 = 2 * (3x - 2x1 - x2) / (h * h)
+    u = (x - x1) / h
+    v = (x2 - x) / h
+    c1 = 6 * (u - v) / (h * h)
+    d1 = 2 * (u - 2v) / h
+    d2 = 2 * (2u - v) / h
     c1 * (y1 - y2) + d1 * dydx1 + d2 * dydx2
 end
