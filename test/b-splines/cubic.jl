@@ -28,6 +28,12 @@
                 for x in 3.1:.2:8.1
                     @test f(x) ≈ itp1(x) atol=abs(0.1 * f(x))
                 end
+
+                if isinplace && BC != Periodic
+                    # same as interpolating the data that is left after trimming
+                    itp = interpolate(A[2:end-1], BSpline(Cubic(BC(GT()))))
+                    @test itp1.(2:0.1:xmax-1) ≈ itp.(1:0.1:xmax-2)
+                end
             end
 
             itp2 = @inferred(constructor(copier(A2), BSpline(Cubic(BC(GT())))))

@@ -232,12 +232,24 @@ tcoef(A::AbstractArray{Float32}) = Float32
 tcoef(A::AbstractArray{Rational{Int}}) = Rational{Int}
 tcoef(A::AbstractArray{T}) where {T<:Integer} = typeof(float(zero(T)))
 
+# Prefiltering takes the entries of `A` outside `axs` as the right-hand side of the boundary conditions, which is zero
+function zero_padding!(A, axs)
+    axes(A) == axs && return A
+    inner = CartesianIndices(axs)
+    for I in CartesianIndices(A)
+        I in inner || (A[I] = zero(eltype(A)))
+    end
+    return A
+end
+
 "In-place version of `interpolate`. It destroys input `A` and may trim the domain at the endpoints."
 function interpolate!(::Type{TWeights}, A::AbstractArray, it::IT) where {TWeights,IT<:DimSpec{BSpline}}
     # Set the bounds of the interpolant inward, if necessary
     axsA = axes(A)
     axspad = padded_axes(axsA, it)
-    BSplineInterpolation(TWeights, prefilter!(TWeights, A, it), it, fix_axis.(padinset.(axsA, axspad)))
+    axs = fix_axis.(padinset.(axsA, axspad))
+    zero_padding!(A, axs)
+    BSplineInterpolation(TWeights, prefilter!(TWeights, A, it), it, axs)
 end
 function interpolate!(A::AbstractArray, it::IT) where {IT<:DimSpec{BSpline}}
     interpolate!(tweight(A), A, it)
@@ -247,7 +259,9 @@ function interpolate!(::Type{TWeights}, A::AbstractArray, it::IT, λ::Real, k::I
     # Set the bounds of the interpolant inward, if necessary
     axsA = axes(A)
     axspad = padded_axes(axsA, it)
-    BSplineInterpolation(TWeights, prefilter!(TWeights, A, it, λ, k), it, fix_axis.(padinset.(axsA, axspad)))
+    axs = fix_axis.(padinset.(axsA, axspad))
+    zero_padding!(A, axs)
+    BSplineInterpolation(TWeights, prefilter!(TWeights, A, it, λ, k), it, axs)
 end
 function interpolate!(A::AbstractArray, it::IT, λ::Real, k::Int) where {IT<:DimSpec{BSpline}}
     interpolate!(tweight(A), A, it, λ, k)
